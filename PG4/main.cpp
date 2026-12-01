@@ -1,5 +1,5 @@
 #include <iostream>
-#include <map>
+#include <unordered_map>
 
 enum class WeaponId {
 	Handgun = 100,
@@ -7,62 +7,79 @@ enum class WeaponId {
 	RocketLauncher = 900,
 };
 
+struct WeaponState {
+	bool hasWeapon = false;
+	int bulletCount = 0;
+};
+
+using WeaponStates = std::unordered_map<WeaponId, WeaponState>;
+
+void PickUpBullets(WeaponStates& weaponStates, WeaponId weaponId, int count) {
+	weaponStates[weaponId].bulletCount += count;
+}
+
+void PickUpWeapon(WeaponStates& weaponStates, WeaponId weaponId) {
+	weaponStates[weaponId].hasWeapon = true;
+}
+
+bool CanShoot(const WeaponState& state) {
+	return state.hasWeapon && state.bulletCount > 0;
+}
+
+void Shoot(WeaponStates& weaponStates, WeaponId weaponId) {
+	auto itWeapon = weaponStates.find(weaponId);
+	if (itWeapon == weaponStates.end() || !CanShoot(itWeapon->second)) {
+		std::cout << "Cannot fire\n";
+		return;
+	}
+
+	--itWeapon->second.bulletCount;
+	std::cout << "Fire Handgun: bullets = "
+		<< itWeapon->second.bulletCount << '\n';
+}
+
+void DropWeapon(WeaponStates& weaponStates, WeaponId weaponId) {
+	auto itWeapon = weaponStates.find(weaponId);
+	if (itWeapon != weaponStates.end()) {
+		itWeapon->second.hasWeapon = false;
+	}
+}
+
+void PrintWeaponState(const WeaponStates& weaponStates, WeaponId weaponId) {
+	auto itWeapon = weaponStates.find(weaponId);
+	if (itWeapon != weaponStates.end()) {
+		std::cout << "Handgun: owned = "
+			<< (itWeapon->second.hasWeapon ? "true" : "false")
+			<< ", bullets = " << itWeapon->second.bulletCount << '\n';
+	}
+}
+
 int main() {
-	std::map<WeaponId, int> weaponBulletCounts;
+	WeaponStates weaponStates;
 
-	// operator[] registers weapons in an empty map.
-	weaponBulletCounts[WeaponId::Handgun] = 12;
-	std::cout << "Pick up Handgun: "
-		<< weaponBulletCounts[WeaponId::Handgun] << " bullets\n";
+	PickUpBullets(weaponStates, WeaponId::Handgun, 12);
+	std::cout << "Pick up Handgun bullets: "
+		<< weaponStates[WeaponId::Handgun].bulletCount << '\n';
+	PrintWeaponState(weaponStates, WeaponId::Handgun);
 
-	weaponBulletCounts[WeaponId::SubmachineGun] = 30;
-	std::cout << "Pick up SubmachineGun: "
-		<< weaponBulletCounts[WeaponId::SubmachineGun] << " bullets\n";
+	PickUpWeapon(weaponStates, WeaponId::Handgun);
+	std::cout << "Pick up Handgun\n";
+	PrintWeaponState(weaponStates, WeaponId::Handgun);
 
-	// operator[] also updates the value for an existing key.
-	weaponBulletCounts[WeaponId::Handgun] += 20;
-	std::cout << "Update Handgun: "
-		<< weaponBulletCounts[WeaponId::Handgun] << " bullets\n";
+	Shoot(weaponStates, WeaponId::Handgun);
+	DropWeapon(weaponStates, WeaponId::Handgun);
+	std::cout << "Drop Handgun: owned = false, bullets = "
+		<< weaponStates[WeaponId::Handgun].bulletCount << '\n';
 
-	// find checks ownership. The iterator's first is the key and second
-	// is the bullet count paired with that key.
-	const WeaponId selectedWeapon = WeaponId::Handgun;
-	auto itWeapon = weaponBulletCounts.find(selectedWeapon);
-	if (itWeapon == weaponBulletCounts.end()) {
-		std::cout << "Weapon not owned\n";
-	} else {
-		std::cout << "Selected weapon has " << itWeapon->second
-			<< " bullets\n";
-		if (itWeapon->second <= 0) {
-			std::cout << "Out of bullets\n";
-		} else {
-			--itWeapon->second;
-			std::cout << "Fire Handgun: " << itWeapon->second
-				<< " bullets left\n";
-		}
-	}
-
-	// erase removes the key and its value from the map.
-	weaponBulletCounts.erase(WeaponId::Handgun);
-	std::cout << "Drop Handgun\n";
-
-	// Mini exercise: register and fire the RocketLauncher.
-	weaponBulletCounts[WeaponId::RocketLauncher] = 5;
-	std::cout << "Pick up RocketLauncher: "
-		<< weaponBulletCounts[WeaponId::RocketLauncher] << " bullets\n";
-
-	itWeapon = weaponBulletCounts.find(WeaponId::RocketLauncher);
-	if (itWeapon != weaponBulletCounts.end() && itWeapon->second > 0) {
-		--itWeapon->second;
-		std::cout << "Fire RocketLauncher: " << itWeapon->second
-			<< " bullets left\n";
-	}
-
-	// A range-based for loop lists owned weapons and their bullet counts.
-	for (const auto& entry : weaponBulletCounts) {
-		std::cout << static_cast<int>(entry.first) << ": "
-			<< entry.second << '\n';
-	}
+	// Exercise: collect two bullets, pick up the handgun, fire once, then drop it.
+	WeaponStates exerciseStates;
+	PickUpBullets(exerciseStates, WeaponId::Handgun, 2);
+	PickUpWeapon(exerciseStates, WeaponId::Handgun);
+	Shoot(exerciseStates, WeaponId::Handgun);
+	DropWeapon(exerciseStates, WeaponId::Handgun);
+	std::cout << "Exercise final state: { "
+		<< (exerciseStates[WeaponId::Handgun].hasWeapon ? "true" : "false")
+		<< ", " << exerciseStates[WeaponId::Handgun].bulletCount << " }\n";
 
 	return 0;
 }
