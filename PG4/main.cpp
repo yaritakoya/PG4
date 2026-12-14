@@ -1,85 +1,52 @@
 #include <iostream>
-#include <unordered_map>
+#include <set>
 
-enum class WeaponId {
-	Handgun = 100,
-	SubmachineGun = 300,
-	RocketLauncher = 900,
-};
+using ContactCharacters = std::set<int>;
 
-struct WeaponState {
-	bool hasWeapon = false;
-	int bulletCount = 0;
-};
-
-using WeaponStates = std::unordered_map<WeaponId, WeaponState>;
-
-void PickUpBullets(WeaponStates& weaponStates, WeaponId weaponId, int count) {
-	weaponStates[weaponId].bulletCount += count;
+void ApplyDamage(int characterNo) {
+	std::cout << "Damage to " << characterNo << "\n";
 }
 
-void PickUpWeapon(WeaponStates& weaponStates, WeaponId weaponId) {
-	weaponStates[weaponId].hasWeapon = true;
-}
-
-bool CanShoot(const WeaponState& state) {
-	return state.hasWeapon && state.bulletCount > 0;
-}
-
-void Shoot(WeaponStates& weaponStates, WeaponId weaponId) {
-	auto itWeapon = weaponStates.find(weaponId);
-	if (itWeapon == weaponStates.end() || !CanShoot(itWeapon->second)) {
-		std::cout << "Cannot fire\n";
-		return;
-	}
-
-	--itWeapon->second.bulletCount;
-	std::cout << "Fire Handgun: bullets = "
-		<< itWeapon->second.bulletCount << '\n';
-}
-
-void DropWeapon(WeaponStates& weaponStates, WeaponId weaponId) {
-	auto itWeapon = weaponStates.find(weaponId);
-	if (itWeapon != weaponStates.end()) {
-		itWeapon->second.hasWeapon = false;
+void OnContactBegin(ContactCharacters& contactCharacters, int characterNo) {
+	if (contactCharacters.insert(characterNo).second) {
+		ApplyDamage(characterNo);
+	} else {
+		std::cout << "Duplicate contact ignored: " << characterNo << "\n";
 	}
 }
 
-void PrintWeaponState(const WeaponStates& weaponStates, WeaponId weaponId) {
-	auto itWeapon = weaponStates.find(weaponId);
-	if (itWeapon != weaponStates.end()) {
-		std::cout << "Handgun: owned = "
-			<< (itWeapon->second.hasWeapon ? "true" : "false")
-			<< ", bullets = " << itWeapon->second.bulletCount << '\n';
+void OnContactEnd(ContactCharacters& contactCharacters, int characterNo) {
+	contactCharacters.erase(characterNo);
+}
+
+void PrintContacts(const ContactCharacters& contactCharacters) {
+	std::cout << "Contacts:";
+	for (int characterNo : contactCharacters) {
+		std::cout << ' ' << characterNo;
 	}
+	std::cout << '\n';
 }
 
 int main() {
-	WeaponStates weaponStates;
+	ContactCharacters contactCharacters;
 
-	PickUpBullets(weaponStates, WeaponId::Handgun, 12);
-	std::cout << "Pick up Handgun bullets: "
-		<< weaponStates[WeaponId::Handgun].bulletCount << '\n';
-	PrintWeaponState(weaponStates, WeaponId::Handgun);
+	// 接触開始時に登録し、初回の接触だけダメージを与える。
+	OnContactBegin(contactCharacters, 101);
+	OnContactBegin(contactCharacters, 205);
+	OnContactBegin(contactCharacters, 101); // 毎フレーム来る重複通知
+	PrintContacts(contactCharacters);
 
-	PickUpWeapon(weaponStates, WeaponId::Handgun);
-	std::cout << "Pick up Handgun\n";
-	PrintWeaponState(weaponStates, WeaponId::Handgun);
+	// 接触終了時に集合から削除する。
+	OnContactEnd(contactCharacters, 101);
+	PrintContacts(contactCharacters);
 
-	Shoot(weaponStates, WeaponId::Handgun);
-	DropWeapon(weaponStates, WeaponId::Handgun);
-	std::cout << "Drop Handgun: owned = false, bullets = "
-		<< weaponStates[WeaponId::Handgun].bulletCount << '\n';
-
-	// Exercise: collect two bullets, pick up the handgun, fire once, then drop it.
-	WeaponStates exerciseStates;
-	PickUpBullets(exerciseStates, WeaponId::Handgun, 2);
-	PickUpWeapon(exerciseStates, WeaponId::Handgun);
-	Shoot(exerciseStates, WeaponId::Handgun);
-	DropWeapon(exerciseStates, WeaponId::Handgun);
-	std::cout << "Exercise final state: { "
-		<< (exerciseStates[WeaponId::Handgun].hasWeapon ? "true" : "false")
-		<< ", " << exerciseStates[WeaponId::Handgun].bulletCount << " }\n";
+	// 演習: A と B を登録、A の重複通知を無視し、A 終了後に残りを表示。
+	ContactCharacters exerciseContacts;
+	OnContactBegin(exerciseContacts, 101);
+	OnContactBegin(exerciseContacts, 205);
+	OnContactBegin(exerciseContacts, 101);
+	OnContactEnd(exerciseContacts, 101);
+	PrintContacts(exerciseContacts);
 
 	return 0;
 }
